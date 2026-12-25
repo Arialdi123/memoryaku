@@ -12,8 +12,7 @@ import {
   FlipHorizontal2,
   LayoutGrid,
   Upload,
-  FolderHeart,
-  Heart,
+  Camera,
   Settings,
 } from "lucide-react";
 import { uploadMediaFile } from "@/lib/upload/client-uploader";
@@ -454,33 +453,26 @@ export function InstantCaptureView() {
         )}
       </main>
 
-      {/* Bottom Quick Pill Bar */}
+      {/* Bottom 3-Item Simple Navbar: Camera, Gallery, Settings */}
       <footer className="w-full max-w-md mx-auto flex items-center justify-center">
-        <nav className="inline-flex items-center gap-1 rounded-full bg-white/10 backdrop-blur-md px-3 py-1.5 text-xs">
+        <nav className="inline-flex items-center gap-1.5 rounded-full bg-white/10 backdrop-blur-md px-3 py-1.5 text-xs">
+          <Link
+            href="/"
+            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[var(--accent)] text-[var(--accent-foreground)] font-semibold"
+          >
+            <Camera className="w-3.5 h-3.5" />
+            <span>Camera</span>
+          </Link>
           <Link
             href="/archive"
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full hover:bg-white/10 text-white/90"
+            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full hover:bg-white/10 text-white/90"
           >
             <LayoutGrid className="w-3.5 h-3.5 text-[var(--accent)]" />
-            <span>Archive</span>
-          </Link>
-          <Link
-            href="/albums"
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full hover:bg-white/10 text-white/90"
-          >
-            <FolderHeart className="w-3.5 h-3.5 text-[var(--accent)]" />
-            <span>Albums</span>
-          </Link>
-          <Link
-            href="/favorites"
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full hover:bg-white/10 text-white/90"
-          >
-            <Heart className="w-3.5 h-3.5 text-[var(--accent)]" />
-            <span>Favorites</span>
+            <span>Gallery</span>
           </Link>
           <Link
             href="/settings"
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full hover:bg-white/10 text-white/90"
+            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full hover:bg-white/10 text-white/90"
           >
             <Settings className="w-3.5 h-3.5 text-[var(--accent)]" />
             <span>Settings</span>

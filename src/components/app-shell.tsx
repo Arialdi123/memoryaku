@@ -6,9 +6,6 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   Images,
   Camera,
-  FolderHeart,
-  Heart,
-  Upload,
   Settings,
   LogOut,
 } from "lucide-react";
@@ -21,11 +18,8 @@ interface AppShellProps {
 }
 
 const DESKTOP_NAV = [
-  { href: "/", label: "Capture", icon: Camera },
-  { href: "/archive", label: "Archive", icon: Images },
-  { href: "/upload", label: "Upload", icon: Upload },
-  { href: "/albums", label: "Albums", icon: FolderHeart },
-  { href: "/favorites", label: "Favorites", icon: Heart },
+  { href: "/", label: "Camera", icon: Camera },
+  { href: "/archive", label: "Gallery", icon: Images },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 
@@ -128,62 +122,43 @@ export function AppShell({ children, ownerEmail }: AppShellProps) {
         </div>
       </main>
 
-      {/* Mobile Bottom Navigation */}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[var(--surface)]/95 backdrop-blur-md border-t border-[var(--border)] px-2 py-2 flex items-center justify-around">
+      {/* Mobile Bottom Navigation — Simple 3 items: Camera, Gallery, Settings */}
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[var(--surface)]/95 backdrop-blur-md border-t border-[var(--border)] px-6 py-2 flex items-center justify-around">
+        <Link
+          href="/"
+          className={cn(
+            "flex flex-col items-center gap-1 px-4 py-1 rounded-xl text-[11px]",
+            pathname === "/"
+              ? "text-[var(--text-primary)] font-semibold"
+              : "text-[var(--text-secondary)]"
+          )}
+        >
+          <Camera className="w-5 h-5" />
+          <span>Camera</span>
+        </Link>
         <Link
           href="/archive"
           className={cn(
-            "flex flex-col items-center gap-1 px-3 py-1 rounded-xl text-[11px]",
-            pathname.startsWith("/archive")
-              ? "text-[var(--text-primary)] font-medium"
+            "flex flex-col items-center gap-1 px-4 py-1 rounded-xl text-[11px]",
+            pathname.startsWith("/archive") || pathname.startsWith("/albums")
+              ? "text-[var(--text-primary)] font-semibold"
               : "text-[var(--text-secondary)]"
           )}
         >
           <Images className="w-5 h-5" />
-          <span>Archive</span>
-        </Link>
-        <Link
-          href="/upload"
-          className={cn(
-            "flex flex-col items-center gap-1 px-3 py-1 rounded-xl text-[11px]",
-            pathname.startsWith("/upload")
-              ? "text-[var(--text-primary)] font-medium"
-              : "text-[var(--text-secondary)]"
-          )}
-        >
-          <Upload className="w-5 h-5" />
-          <span>Upload</span>
-        </Link>
-        <Link
-          href="/"
-          className="flex items-center justify-center w-12 h-12 -mt-5 rounded-full bg-[var(--accent)] text-[var(--accent-foreground)] shadow-md"
-          aria-label="Instant Capture"
-        >
-          <Camera className="w-5 h-5" />
-        </Link>
-        <Link
-          href="/albums"
-          className={cn(
-            "flex flex-col items-center gap-1 px-3 py-1 rounded-xl text-[11px]",
-            pathname.startsWith("/albums")
-              ? "text-[var(--text-primary)] font-medium"
-              : "text-[var(--text-secondary)]"
-          )}
-        >
-          <FolderHeart className="w-5 h-5" />
-          <span>Albums</span>
+          <span>Gallery</span>
         </Link>
         <Link
           href="/settings"
           className={cn(
-            "flex flex-col items-center gap-1 px-3 py-1 rounded-xl text-[11px]",
+            "flex flex-col items-center gap-1 px-4 py-1 rounded-xl text-[11px]",
             pathname.startsWith("/settings")
-              ? "text-[var(--text-primary)] font-medium"
+              ? "text-[var(--text-primary)] font-semibold"
               : "text-[var(--text-secondary)]"
           )}
         >
           <Settings className="w-5 h-5" />
-          <span>Profile</span>
+          <span>Settings</span>
         </Link>
       </nav>
     </div>

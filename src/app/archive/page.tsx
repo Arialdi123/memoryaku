@@ -3,7 +3,7 @@ import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { getAuthenticatedOwner } from "@/lib/auth/owner";
 import { AppShell } from "@/components/app-shell";
-import { GalleryBrowser } from "@/components/gallery-browser";
+import { IphoneGalleryView } from "@/components/iphone-gallery-view";
 
 async function ArchiveContent() {
   await connection();
@@ -16,11 +16,7 @@ async function ArchiveContent() {
 
   return (
     <AppShell ownerEmail={owner.dbUser.email}>
-      <GalleryBrowser
-        title="Archive"
-        initialLayout={defaultLayout}
-        showGrouping={true}
-      />
+      <IphoneGalleryView initialLayout={defaultLayout} />
     </AppShell>
   );
 }
