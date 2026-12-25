@@ -23,8 +23,8 @@ export default function CapturePage() {
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const recordedChunksRef = useRef<Blob[]>([]);
 
-  const [facingMode, setFacingMode] = useState<"environment" | "user">("environment");
-  const [mirrored, setMirrored] = useState(false);
+  const [facingMode, setFacingMode] = useState<"environment" | "user">("user");
+  const [mirrored, setMirrored] = useState(true);
   const [mode, setMode] = useState<"PHOTO" | "VIDEO">("PHOTO");
   const [recording, setRecording] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
@@ -242,11 +242,12 @@ export default function CapturePage() {
             <div className="absolute bottom-5 inset-x-0 flex items-center justify-center gap-6">
               <button
                 type="button"
-                onClick={() =>
-                  setFacingMode((m) =>
-                    m === "environment" ? "user" : "environment"
-                  )
-                }
+                onClick={() => {
+                  const nextMode =
+                    facingMode === "environment" ? "user" : "environment";
+                  setFacingMode(nextMode);
+                  setMirrored(nextMode === "user");
+                }}
                 disabled={recording}
                 className="w-11 h-11 rounded-full bg-black/50 backdrop-blur-md text-white flex items-center justify-center cursor-pointer"
                 title="Switch camera"
