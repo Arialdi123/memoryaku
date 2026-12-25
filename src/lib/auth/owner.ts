@@ -5,6 +5,7 @@ import { prisma, isDatabaseConfigured } from "@/lib/prisma";
 
 const DEFAULT_LOCAL_OWNER_ID = "00000000-0000-0000-0000-000000000001";
 const EPOCH_DATE = new Date(0);
+let cachedLocalDbUser: Awaited<ReturnType<typeof ensureOwnerRecords>> | null = null;
 
 export class AuthError extends Error {
   readonly status: number;
@@ -99,7 +100,7 @@ export async function ensureOwnerRecords(user: SupabaseUser) {
   return dbUser;
 }
 
-async function getLocalOwner() {
+async function getLocalOwner(skipDbSync = false) {
   const id = process.env.MEMORA_OWNER_USER_ID?.trim() || DEFAULT_LOCAL_OWNER_ID;
   const email = process.env.MEMORA_OWNER_EMAIL?.trim() || "owner@memora.local";
   const mockSupabaseUser = {
@@ -108,9 +109,14 @@ async function getLocalOwner() {
     user_metadata: { name: "Owner" },
   } as unknown as SupabaseUser;
 
-  if (isDatabaseConfigured()) {
+  if (cachedLocalDbUser) {
+    return { supabaseUser: mockSupabaseUser, dbUser: cachedLocalDbUser };
+  }
+
+  if (!skipDbSync && isDatabaseConfigured()) {
     try {
       const dbUser = await ensureOwnerRecords(mockSupabaseUser);
+      cachedLocalDbUser = dbUser;
       return { supabaseUser: mockSupabaseUser, dbUser };
     } catch {
       // Fall through if DB is unreachable or not migrated yet
@@ -134,7 +140,7 @@ async function getLocalOwner() {
 
 export async function getAuthenticatedOwner() {
   if (isAuthDisabled()) {
-    return getLocalOwner();
+    return getLocalOwner(true);
   }
 
   try {

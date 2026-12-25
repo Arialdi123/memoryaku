@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -34,6 +34,11 @@ const DESKTOP_NAV = [
 export function AppShell({ children, ownerEmail }: AppShellProps) {
   const pathname = usePathname();
   const router = useRouter();
+  const [navigating, setNavigating] = useState(false);
+
+  useEffect(() => {
+    setNavigating(false);
+  }, [pathname]);
 
   async function handleSignOut() {
     const supabase = createClient();
@@ -44,6 +49,11 @@ export function AppShell({ children, ownerEmail }: AppShellProps) {
 
   return (
     <div className="min-h-screen flex bg-[var(--bg-app)] text-[var(--text-primary)]">
+      {navigating && (
+        <div className="fixed top-0 inset-x-0 z-50 h-0.5 bg-[var(--surface-muted)] overflow-hidden">
+          <div className="h-full w-1/2 bg-[var(--accent)] animate-pulse rounded-full" />
+        </div>
+      )}
       {/* Desktop Sidebar */}
       <aside className="hidden md:flex md:w-60 md:flex-col md:fixed md:inset-y-0 border-r border-[var(--border)] bg-[var(--surface)] px-4 py-6">
         <Link href="/" className="flex items-center gap-3 px-2 mb-8">
@@ -74,6 +84,9 @@ export function AppShell({ children, ownerEmail }: AppShellProps) {
               <Link
                 key={item.href}
                 href={item.href}
+                onClick={() => {
+                  if (pathname !== item.href) setNavigating(true);
+                }}
                 className={cn(
                   "flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors",
                   active
