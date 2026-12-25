@@ -11,6 +11,7 @@ import {
   CheckCircle2,
   AlertCircle,
   Square,
+  FlipHorizontal2,
 } from "lucide-react";
 import { uploadMediaFile } from "@/lib/upload/client-uploader";
 import { Button } from "@/components/ui/button";
@@ -23,6 +24,7 @@ export default function CapturePage() {
   const recordedChunksRef = useRef<Blob[]>([]);
 
   const [facingMode, setFacingMode] = useState<"environment" | "user">("environment");
+  const [mirrored, setMirrored] = useState(false);
   const [mode, setMode] = useState<"PHOTO" | "VIDEO">("PHOTO");
   const [recording, setRecording] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
@@ -87,6 +89,10 @@ export default function CapturePage() {
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
+    if (mirrored) {
+      ctx.translate(canvas.width, 0);
+      ctx.scale(-1, 1);
+    }
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
     canvas.toBlob(
       (blob) => {
@@ -230,7 +236,7 @@ export default function CapturePage() {
               autoPlay
               playsInline
               muted
-              className="w-full h-full object-cover"
+              className={`w-full h-full object-cover ${mirrored ? "-scale-x-100" : ""}`}
             />
 
             <div className="absolute bottom-5 inset-x-0 flex items-center justify-center gap-6">
@@ -276,6 +282,20 @@ export default function CapturePage() {
                   <Square className="w-5 h-5 fill-white text-white" />
                 </button>
               )}
+
+              <button
+                type="button"
+                onClick={() => setMirrored((m) => !m)}
+                disabled={recording}
+                className={`w-11 h-11 rounded-full backdrop-blur-md flex items-center justify-center cursor-pointer ${
+                  mirrored
+                    ? "bg-[var(--accent)] text-[var(--accent-foreground)]"
+                    : "bg-black/50 text-white"
+                }`}
+                title="Flip / Mirror camera"
+              >
+                <FlipHorizontal2 className="w-5 h-5" />
+              </button>
             </div>
           </div>
         ) : (
