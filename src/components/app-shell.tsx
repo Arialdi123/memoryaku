@@ -4,7 +4,6 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  Home,
   Images,
   Camera,
   FolderHeart,
@@ -22,10 +21,9 @@ interface AppShellProps {
 }
 
 const DESKTOP_NAV = [
-  { href: "/", label: "Home", icon: Home },
-  { href: "/timeline", label: "Timeline", icon: Images },
+  { href: "/", label: "Capture", icon: Camera },
+  { href: "/archive", label: "Archive", icon: Images },
   { href: "/upload", label: "Upload", icon: Upload },
-  { href: "/capture", label: "Capture", icon: Camera },
   { href: "/albums", label: "Albums", icon: FolderHeart },
   { href: "/favorites", label: "Favorites", icon: Heart },
   { href: "/settings", label: "Settings", icon: Settings },
@@ -133,31 +131,31 @@ export function AppShell({ children, ownerEmail }: AppShellProps) {
       {/* Mobile Bottom Navigation */}
       <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[var(--surface)]/95 backdrop-blur-md border-t border-[var(--border)] px-2 py-2 flex items-center justify-around">
         <Link
-          href="/"
+          href="/archive"
           className={cn(
             "flex flex-col items-center gap-1 px-3 py-1 rounded-xl text-[11px]",
-            pathname === "/"
-              ? "text-[var(--text-primary)] font-medium"
-              : "text-[var(--text-secondary)]"
-          )}
-        >
-          <Home className="w-5 h-5" />
-          <span>Home</span>
-        </Link>
-        <Link
-          href="/timeline"
-          className={cn(
-            "flex flex-col items-center gap-1 px-3 py-1 rounded-xl text-[11px]",
-            pathname.startsWith("/timeline")
+            pathname.startsWith("/archive")
               ? "text-[var(--text-primary)] font-medium"
               : "text-[var(--text-secondary)]"
           )}
         >
           <Images className="w-5 h-5" />
-          <span>Timeline</span>
+          <span>Archive</span>
         </Link>
         <Link
-          href="/capture"
+          href="/upload"
+          className={cn(
+            "flex flex-col items-center gap-1 px-3 py-1 rounded-xl text-[11px]",
+            pathname.startsWith("/upload")
+              ? "text-[var(--text-primary)] font-medium"
+              : "text-[var(--text-secondary)]"
+          )}
+        >
+          <Upload className="w-5 h-5" />
+          <span>Upload</span>
+        </Link>
+        <Link
+          href="/"
           className="flex items-center justify-center w-12 h-12 -mt-5 rounded-full bg-[var(--accent)] text-[var(--accent-foreground)] shadow-md"
           aria-label="Instant Capture"
         >

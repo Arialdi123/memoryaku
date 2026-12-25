@@ -2,8 +2,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { getAuthenticatedOwner } from "@/lib/auth/owner";
-import { AppShell } from "@/components/app-shell";
-import { DashboardClient } from "@/components/dashboard-client";
+import { InstantCaptureView } from "@/components/instant-capture-view";
 
 async function HomeContent() {
   await connection();
@@ -12,16 +11,12 @@ async function HomeContent() {
     redirect("/login");
   }
 
-  return (
-    <AppShell ownerEmail={owner.dbUser.email}>
-      <DashboardClient />
-    </AppShell>
-  );
+  return <InstantCaptureView />;
 }
 
 export default function HomePage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-[var(--bg-app)]" />}>
+    <Suspense fallback={<div className="min-h-screen bg-[#0B0B0A]" />}>
       <HomeContent />
     </Suspense>
   );

@@ -5,7 +5,7 @@ import { getAuthenticatedOwner } from "@/lib/auth/owner";
 import { AppShell } from "@/components/app-shell";
 import { GalleryBrowser } from "@/components/gallery-browser";
 
-async function TimelineContent() {
+async function ArchiveContent() {
   await connection();
   const owner = await getAuthenticatedOwner();
   if (!owner) {
@@ -17,7 +17,7 @@ async function TimelineContent() {
   return (
     <AppShell ownerEmail={owner.dbUser.email}>
       <GalleryBrowser
-        title="Timeline"
+        title="Archive"
         initialLayout={defaultLayout}
         showGrouping={true}
       />
@@ -25,10 +25,10 @@ async function TimelineContent() {
   );
 }
 
-export default function TimelinePage() {
+export default function ArchivePage() {
   return (
     <Suspense fallback={<div className="min-h-screen bg-[var(--bg-app)]" />}>
-      <TimelineContent />
+      <ArchiveContent />
     </Suspense>
   );
 }
