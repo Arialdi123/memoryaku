@@ -2,13 +2,13 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "MEMORA — Private Memory Archive",
+    name: "MEMORA — Digital Archive",
     short_name: "MEMORA",
     description: "Your moments, always within reach.",
     start_url: "/",
     display: "standalone",
-    background_color: "#F8F7F4",
-    theme_color: "#8B9A83",
+    background_color: "#FFD400",
+    theme_color: "#FFD400",
     orientation: "portrait-primary",
     icons: [
       {

@@ -3,7 +3,7 @@
 import React, { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Lock, Mail, ArrowRight, AlertCircle } from "lucide-react";
+import { Mail, ArrowRight, AlertCircle } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 
@@ -75,14 +75,17 @@ function LoginForm() {
     <div className="min-h-screen flex flex-col items-center justify-center px-4 py-12 bg-[var(--bg-app)]">
       <div className="w-full max-w-sm">
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-11 h-11 rounded-2xl bg-[var(--surface)] border border-[var(--border)] shadow-xs mb-4">
-            <Lock className="w-5 h-5 text-[var(--accent)]" />
-          </div>
-          <h1 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/logo.jpg"
+            alt="MEMORA Digital Archive"
+            className="w-16 h-16 rounded-2xl object-cover border border-[var(--border)] shadow-xs mx-auto mb-4"
+          />
+          <h1 className="text-2xl font-bold tracking-wider text-[var(--text-primary)]">
             MEMORA
           </h1>
-          <p className="text-sm text-[var(--text-secondary)] mt-1">
-            Your moments, always within reach.
+          <p className="text-xs uppercase tracking-widest text-[var(--text-secondary)] mt-1">
+            Digital Archive
           </p>
         </div>
 

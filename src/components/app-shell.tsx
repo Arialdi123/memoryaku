@@ -12,7 +12,6 @@ import {
   Upload,
   Settings,
   LogOut,
-  Lock,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
@@ -47,16 +46,19 @@ export function AppShell({ children, ownerEmail }: AppShellProps) {
     <div className="min-h-screen flex bg-[var(--bg-app)] text-[var(--text-primary)]">
       {/* Desktop Sidebar */}
       <aside className="hidden md:flex md:w-60 md:flex-col md:fixed md:inset-y-0 border-r border-[var(--border)] bg-[var(--surface)] px-4 py-6">
-        <Link href="/" className="flex items-center gap-2.5 px-2 mb-8">
-          <div className="w-8 h-8 rounded-xl bg-[var(--bg-app)] border border-[var(--border)] flex items-center justify-center">
-            <Lock className="w-4 h-4 text-[var(--accent)]" />
-          </div>
+        <Link href="/" className="flex items-center gap-3 px-2 mb-8">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/logo.jpg"
+            alt="MEMORA Digital Archive"
+            className="w-10 h-10 rounded-xl object-cover border border-[var(--border)] shrink-0"
+          />
           <div>
-            <span className="text-base font-semibold tracking-tight block leading-none">
+            <span className="text-base font-bold tracking-wider block leading-none">
               MEMORA
             </span>
-            <span className="text-[11px] text-[var(--text-secondary)]">
-              Private Archive
+            <span className="text-[10px] tracking-widest uppercase text-[var(--text-secondary)]">
+              Digital Archive
             </span>
           </div>
         </Link>
@@ -143,7 +145,7 @@ export function AppShell({ children, ownerEmail }: AppShellProps) {
         </Link>
         <Link
           href="/capture"
-          className="flex items-center justify-center w-12 h-12 -mt-5 rounded-full bg-[var(--accent)] text-white shadow-md"
+          className="flex items-center justify-center w-12 h-12 -mt-5 rounded-full bg-[var(--accent)] text-[var(--accent-foreground)] shadow-md"
           aria-label="Instant Capture"
         >
           <Camera className="w-5 h-5" />
