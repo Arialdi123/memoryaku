@@ -11,7 +11,6 @@ import {
   Square,
   FlipHorizontal2,
   LayoutGrid,
-  Upload,
   Camera,
   Settings,
 } from "lucide-react";
@@ -202,14 +201,7 @@ export function InstantCaptureView() {
     <div className="min-h-screen bg-[#0B0B0A] text-white flex flex-col justify-between px-4 py-5 sm:py-7">
       {/* Top Bar (Locket-inspired) */}
       <header className="w-full max-w-md mx-auto flex items-center justify-between">
-        <Link
-          href="/upload"
-          className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/15 flex items-center justify-center transition-colors"
-          title="Upload File"
-          aria-label="Upload File"
-        >
-          <Upload className="w-4 h-4" />
-        </Link>
+        <div className="w-20" />
 
         <div className="flex flex-col items-center gap-1">
           <div className="inline-flex rounded-full bg-white/10 p-0.5 text-[11px]">
