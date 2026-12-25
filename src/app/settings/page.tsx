@@ -71,11 +71,18 @@ export default function SettingsPage() {
           setThumbnailSize(json.settings.thumbnailSize);
           setDefaultSort(json.settings.defaultSort);
           setThemePref(json.settings.theme);
-          setTheme(json.settings.theme);
+          // Only apply server theme if user hasn't explicitly chosen one in localStorage
+          const localTheme = window.localStorage.getItem("memora-theme");
+          if (!localTheme) {
+            setTheme(json.settings.theme);
+          } else {
+            setThemePref(localTheme as ThemeMode);
+          }
         }
       })
       .catch(() => {});
-  }, [setTheme]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   async function handleSaveSettings(e: React.FormEvent) {
     e.preventDefault();
