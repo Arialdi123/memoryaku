@@ -1,10 +1,12 @@
 import { Suspense } from "react";
+import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { getAuthenticatedOwner } from "@/lib/auth/owner";
 import { AppShell } from "@/components/app-shell";
 import { GalleryBrowser } from "@/components/gallery-browser";
 
 async function FavoritesContent() {
+  await connection();
   const owner = await getAuthenticatedOwner();
   if (!owner) {
     redirect("/login");
