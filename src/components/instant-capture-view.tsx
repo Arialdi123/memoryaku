@@ -53,6 +53,8 @@ export function InstantCaptureView() {
   const [capturedPreviewUrl, setCapturedPreviewUrl] = useState<string | null>(null);
   const [caption, setCaption] = useState("");
   const [locationName, setLocationName] = useState("");
+  const [locationLat, setLocationLat] = useState<number | null>(null);
+  const [locationLng, setLocationLng] = useState<number | null>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [uploadSuccess, setUploadSuccess] = useState(false);
@@ -165,6 +167,55 @@ export function InstantCaptureView() {
       attachStreamToVideo();
     }
   }, [capturedFile, attachStreamToVideo]);
+
+  const detectAndroidLocation = useCallback(() => {
+    if (typeof navigator === "undefined" || !navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+        setLocationLat(lat);
+        setLocationLng(lng);
+
+        try {
+          const res = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}`
+          );
+          if (res.ok) {
+            const data = (await res.json()) as {
+              name?: string;
+              address?: {
+                amenity?: string;
+                road?: string;
+                suburb?: string;
+                city?: string;
+                town?: string;
+              };
+            };
+            const label =
+              data.name ||
+              data.address?.amenity ||
+              [data.address?.road, data.address?.suburb || data.address?.city || data.address?.town]
+                .filter(Boolean)
+                .join(", ");
+            if (label) {
+              setLocationName((prev) => prev || label);
+            }
+          }
+        } catch {
+          // Reverse-geocoding optional; coordinates remain saved
+        }
+      },
+      () => {},
+      { enableHighAccuracy: true, timeout: 6000, maximumAge: 60_000 }
+    );
+  }, []);
+
+  useEffect(() => {
+    if (capturedFile && locationLat === null) {
+      detectAndroidLocation();
+    }
+  }, [capturedFile, locationLat, detectAndroidLocation]);
 
   async function toggleFlash() {
     const next = !flashOn;
@@ -334,6 +385,8 @@ export function InstantCaptureView() {
         {
           caption: caption.trim() || undefined,
           locationName: locationName.trim() || undefined,
+          locationLat: locationLat ?? undefined,
+          locationLng: locationLng ?? undefined,
         },
         { onProgress: (pct) => setUploadProgress(pct) }
       );
@@ -351,7 +404,7 @@ export function InstantCaptureView() {
     Boolean(ultrawideDeviceId) || (zoomRange !== null && zoomRange.min < 1);
 
   return (
-    <div className="min-h-screen bg-[#0B0B0A] text-white flex flex-col justify-between px-4 py-5 sm:py-7">
+    <div className="min-h-dvh overscroll-none bg-[#0B0B0A] text-white flex flex-col justify-between px-4 py-5 sm:py-7">
       {screenFlashActive && (
         <div className="fixed inset-0 z-50 bg-white pointer-events-none" />
       )}

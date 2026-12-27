@@ -11,6 +11,8 @@ export interface UploadTaskCallbacks {
 export interface UploadOptions {
   caption?: string;
   locationName?: string;
+  locationLat?: number;
+  locationLng?: number;
   albumId?: string;
   captureTimestamp?: string;
 }
@@ -250,6 +252,8 @@ export async function uploadMediaFile(
       mediaId,
       caption: options.caption,
       locationName: options.locationName,
+      locationLat: options.locationLat,
+      locationLng: options.locationLng,
       albumId: options.albumId,
       width: videoMeta.width,
       height: videoMeta.height,

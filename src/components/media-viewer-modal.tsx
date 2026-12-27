@@ -29,6 +29,7 @@ import {
 import {
   cn,
   formatBytes,
+  formatCoordinates,
   formatDuration,
   formatFullDate,
 } from "@/lib/utils";
@@ -84,6 +85,7 @@ export function MediaViewerModal({
   // Video player state
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const touchStartX = useRef<number | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -332,11 +334,11 @@ export function MediaViewerModal({
             <X className="w-5 h-5" />
           </button>
           <div className="min-w-0">
-            <p className="text-sm font-medium truncate">
-              {activeMedia.caption || activeMedia.originalFilename}
+            <p className="text-xs font-medium text-white/90">
+              {formatFullDate(activeMedia.captureTimestamp)}
             </p>
-            <p className="text-xs text-white/60">
-              {formatFullDate(activeMedia.captureTimestamp)} • {index + 1} / {items.length}
+            <p className="text-[11px] text-white/55">
+              {index + 1} / {items.length}
             </p>
           </div>
         </div>
@@ -483,8 +485,23 @@ export function MediaViewerModal({
 
       {/* Main Stage */}
       <div className="flex-1 flex min-h-0 relative">
-        {/* Media Viewport */}
-        <div className="flex-1 relative flex items-center justify-center overflow-auto p-4">
+        {/* Media Viewport (supports touch swipe left/right) */}
+        <div
+          className="flex-1 relative flex flex-col items-center justify-center overflow-auto p-4 gap-4"
+          onTouchStart={(e) => {
+            touchStartX.current = e.touches[0]?.clientX ?? null;
+          }}
+          onTouchEnd={(e) => {
+            if (touchStartX.current === null) return;
+            const endX = e.changedTouches[0]?.clientX;
+            if (typeof endX === "number") {
+              const delta = endX - touchStartX.current;
+              if (delta < -45) goNext();
+              else if (delta > 45) goPrev();
+            }
+            touchStartX.current = null;
+          }}
+        >
           {index > 0 && (
             <button
               type="button"
@@ -625,6 +642,40 @@ export function MediaViewerModal({
                   ))}
                 </select>
               </div>
+            </div>
+          )}
+
+          {/* Caption & Location Stamp Below Media */}
+          {(activeMedia.caption ||
+            activeMedia.deviceInfo ||
+            (typeof activeMedia.locationLat === "number" &&
+              typeof activeMedia.locationLng === "number")) && (
+            <div className="w-full max-w-xl flex flex-col items-center text-center gap-2.5 px-2 pb-2">
+              {activeMedia.caption && (
+                <p className="text-sm text-white/95 leading-relaxed">
+                  {activeMedia.caption}
+                </p>
+              )}
+              {(activeMedia.deviceInfo ||
+                (typeof activeMedia.locationLat === "number" &&
+                  typeof activeMedia.locationLng === "number")) && (
+                <div className="inline-block border border-white/80 px-4 py-1.5 text-left tracking-wider">
+                  {activeMedia.deviceInfo && (
+                    <p className="text-xs font-medium uppercase text-white">
+                      {activeMedia.deviceInfo}
+                    </p>
+                  )}
+                  {typeof activeMedia.locationLat === "number" &&
+                    typeof activeMedia.locationLng === "number" && (
+                      <p className="text-[11px] font-mono text-white/85">
+                        {formatCoordinates(
+                          activeMedia.locationLat,
+                          activeMedia.locationLng
+                        )}
+                      </p>
+                    )}
+                </div>
+              )}
             </div>
           )}
         </div>
