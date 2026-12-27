@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { uploadMediaFile } from "@/lib/upload/client-uploader";
 import { Button } from "@/components/ui/button";
+import { LocationPickerModal } from "@/components/location-picker-modal";
 
 type MediaTrackCapabilitiesWithExtras = MediaTrackCapabilities & {
   torch?: boolean;
@@ -55,6 +56,7 @@ export function InstantCaptureView() {
   const [locationName, setLocationName] = useState("");
   const [locationLat, setLocationLat] = useState<number | null>(null);
   const [locationLng, setLocationLng] = useState<number | null>(null);
+  const [showLocationPicker, setShowLocationPicker] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [uploadSuccess, setUploadSuccess] = useState(false);
@@ -673,17 +675,22 @@ export function InstantCaptureView() {
                   className="w-full h-11 px-4 rounded-2xl border border-white/15 bg-white/10 text-sm text-white placeholder:text-white/50 focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
                 />
 
-                <div className="relative">
-                  <MapPin className="w-4 h-4 text-[var(--accent)] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    value={locationName}
-                    onChange={(e) => setLocationName(e.target.value)}
-                    placeholder="Lokasi (opsional, misal: Jakarta)"
-                    disabled={uploading}
-                    className="w-full h-10 pl-10 pr-4 rounded-2xl border border-white/15 bg-white/10 text-xs text-white placeholder:text-white/50 focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
-                  />
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowLocationPicker(true)}
+                  disabled={uploading}
+                  className="w-full h-10 px-3.5 rounded-2xl border border-white/15 bg-white/10 hover:bg-white/15 text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer"
+                >
+                  <span className="flex items-center gap-2 min-w-0">
+                    <MapPin className="w-4 h-4 text-[var(--accent)] shrink-0" />
+                    <span className={locationName ? "text-white truncate" : "text-white/55 truncate"}>
+                      {locationName || "Pilih lokasi di sekitar Anda..."}
+                    </span>
+                  </span>
+                  <span className="text-[11px] text-[var(--accent)] shrink-0">
+                    {locationName ? "Ganti" : "Pilih"}
+                  </span>
+                </button>
 
                 {uploadError && (
                   <p className="text-xs text-red-400 text-center">{uploadError}</p>
@@ -750,6 +757,19 @@ export function InstantCaptureView() {
           </Link>
         </nav>
       </footer>
+      {showLocationPicker && (
+        <LocationPickerModal
+          initialLat={locationLat}
+          initialLng={locationLng}
+          initialLocationName={locationName}
+          onSelect={(picked) => {
+            setLocationName(picked.name);
+            if (picked.lat !== null) setLocationLat(picked.lat);
+            if (picked.lng !== null) setLocationLng(picked.lng);
+          }}
+          onClose={() => setShowLocationPicker(false)}
+        />
+      )}
     </div>
   );
 }
