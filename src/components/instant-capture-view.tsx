@@ -13,9 +13,17 @@ import {
   LayoutGrid,
   Camera,
   Settings,
+  Zap,
+  ZapOff,
+  MapPin,
 } from "lucide-react";
 import { uploadMediaFile } from "@/lib/upload/client-uploader";
 import { Button } from "@/components/ui/button";
+
+type MediaTrackCapabilitiesWithExtras = MediaTrackCapabilities & {
+  torch?: boolean;
+  zoom?: { min: number; max: number; step: number };
+};
 
 export function InstantCaptureView() {
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -24,15 +32,27 @@ export function InstantCaptureView() {
   const recordedChunksRef = useRef<Blob[]>([]);
 
   const [facingMode, setFacingMode] = useState<"environment" | "user">("user");
+  const [selectedDeviceId, setSelectedDeviceId] = useState<string | null>(null);
+  const [ultrawideDeviceId, setUltrawideDeviceId] = useState<string | null>(null);
+  const [mainRearDeviceId, setMainRearDeviceId] = useState<string | null>(null);
+
   const [mirrored, setMirrored] = useState(true);
   const [mode, setMode] = useState<"PHOTO" | "VIDEO">("PHOTO");
   const [recording, setRecording] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [cameraAspectRatio, setCameraAspectRatio] = useState<number | null>(null);
 
+  // Flash & Zoom capabilities
+  const [flashOn, setFlashOn] = useState(false);
+  const [torchSupported, setTorchSupported] = useState(false);
+  const [screenFlashActive, setScreenFlashActive] = useState(false);
+  const [zoomRange, setZoomRange] = useState<{ min: number; max: number } | null>(null);
+  const [activeZoom, setActiveZoom] = useState<number>(1);
+
   const [capturedFile, setCapturedFile] = useState<File | null>(null);
   const [capturedPreviewUrl, setCapturedPreviewUrl] = useState<string | null>(null);
   const [caption, setCaption] = useState("");
+  const [locationName, setLocationName] = useState("");
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [uploadSuccess, setUploadSuccess] = useState(false);
@@ -54,8 +74,43 @@ export function InstantCaptureView() {
     }
   }, []);
 
+  const detectLensesAndCapabilities = useCallback((stream: MediaStream) => {
+    const videoTrack = stream.getVideoTracks()[0];
+    if (videoTrack && typeof videoTrack.getCapabilities === "function") {
+      const caps = videoTrack.getCapabilities() as MediaTrackCapabilitiesWithExtras;
+      setTorchSupported(Boolean(caps.torch));
+      if (caps.zoom && typeof caps.zoom.min === "number" && typeof caps.zoom.max === "number") {
+        setZoomRange({ min: caps.zoom.min, max: caps.zoom.max });
+      } else {
+        setZoomRange(null);
+      }
+    } else {
+      setTorchSupported(false);
+      setZoomRange(null);
+    }
+
+    if (navigator.mediaDevices?.enumerateDevices) {
+      navigator.mediaDevices
+        .enumerateDevices()
+        .then((devices) => {
+          const videoInputs = devices.filter((d) => d.kind === "videoinput");
+          const ultra = videoInputs.find((d) =>
+            /ultra|0\.5|wide\s*angle/i.test(d.label)
+          );
+          const rearMain = videoInputs.find(
+            (d) =>
+              /back|rear|environment/i.test(d.label) &&
+              !/ultra|0\.5|tele/i.test(d.label)
+          );
+          setUltrawideDeviceId(ultra?.deviceId ?? null);
+          setMainRearDeviceId(rearMain?.deviceId ?? null);
+        })
+        .catch(() => {});
+    }
+  }, []);
+
   const startCamera = useCallback(
-    async (targetFacing: "environment" | "user") => {
+    async (targetFacing: "environment" | "user", deviceId?: string | null) => {
       setCameraError(null);
 
       if (!navigator.mediaDevices?.getUserMedia) {
@@ -68,12 +123,26 @@ export function InstantCaptureView() {
       stopCamera();
 
       try {
-        // Request video once; avoid re-prompting when switching Photo/Video mode
+        const videoConstraint: MediaTrackConstraints = deviceId
+          ? {
+              deviceId: { exact: deviceId },
+              width: { ideal: 3840 },
+              height: { ideal: 2160 },
+            }
+          : {
+              facingMode: targetFacing,
+              width: { ideal: 3840 },
+              height: { ideal: 2160 },
+            };
+
         const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: targetFacing },
+          video: videoConstraint,
           audio: false,
         });
         streamRef.current = stream;
+        setFlashOn(false);
+        setActiveZoom(1);
+        detectLensesAndCapabilities(stream);
         attachStreamToVideo();
       } catch (err) {
         const msg =
@@ -83,51 +152,125 @@ export function InstantCaptureView() {
         setCameraError(msg);
       }
     },
-    [attachStreamToVideo, stopCamera]
+    [attachStreamToVideo, detectLensesAndCapabilities, stopCamera]
   );
 
-  // Start camera once on mount and only restart when facingMode changes
   useEffect(() => {
-    startCamera(facingMode);
+    startCamera(facingMode, selectedDeviceId);
     return () => stopCamera();
-  }, [facingMode, startCamera, stopCamera]);
+  }, [facingMode, selectedDeviceId, startCamera, stopCamera]);
 
-  // Re-attach existing stream after Retake without calling getUserMedia again
   useEffect(() => {
     if (!capturedFile) {
       attachStreamToVideo();
     }
   }, [capturedFile, attachStreamToVideo]);
 
-  function capturePhoto() {
-    if (!videoRef.current) return;
-    const video = videoRef.current;
-    const canvas = document.createElement("canvas");
-    canvas.width = video.videoWidth || 1280;
-    canvas.height = video.videoHeight || 720;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-
-    if (mirrored) {
-      ctx.translate(canvas.width, 0);
-      ctx.scale(-1, 1);
+  async function toggleFlash() {
+    const next = !flashOn;
+    setFlashOn(next);
+    const track = streamRef.current?.getVideoTracks()[0];
+    if (track && torchSupported) {
+      try {
+        await track.applyConstraints({
+          advanced: [{ torch: next } as MediaTrackConstraintSet],
+        });
+      } catch {
+        // Ignore if hardware torch constraint fails
+      }
     }
-    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+  }
 
-    canvas.toBlob(
-      (blob) => {
-        if (!blob) return;
-        const file = new File(
-          [blob],
-          `memora-capture-${Date.now()}.jpg`,
-          { type: "image/jpeg" }
-        );
-        setCapturedFile(file);
-        setCapturedPreviewUrl(URL.createObjectURL(blob));
-      },
-      "image/jpeg",
-      0.95
-    );
+  async function handleSelectLens(preset: 0.5 | 1 | 2) {
+    if (preset === 0.5 && ultrawideDeviceId) {
+      setFacingMode("environment");
+      setMirrored(false);
+      setSelectedDeviceId(ultrawideDeviceId);
+      return;
+    }
+
+    if (preset === 1 && selectedDeviceId && mainRearDeviceId && selectedDeviceId === ultrawideDeviceId) {
+      setSelectedDeviceId(mainRearDeviceId);
+      return;
+    }
+
+    const track = streamRef.current?.getVideoTracks()[0];
+    if (track && zoomRange) {
+      const clamped = Math.min(zoomRange.max, Math.max(zoomRange.min, preset));
+      try {
+        await track.applyConstraints({
+          advanced: [{ zoom: clamped } as MediaTrackConstraintSet],
+        });
+        setActiveZoom(preset);
+      } catch {
+        // Ignore unsupported zoom constraint
+      }
+    }
+  }
+
+  async function capturePhoto() {
+    if (!videoRef.current) return;
+
+    // Trigger screen flash briefly if flash is ON and hardware torch is unavailable (e.g. front cam)
+    if (flashOn && !torchSupported) {
+      setScreenFlashActive(true);
+      await new Promise((r) => setTimeout(r, 140));
+    }
+
+    try {
+      const track = streamRef.current?.getVideoTracks()[0];
+      const ImageCaptureCtor = (
+        window as unknown as {
+          ImageCapture?: new (track: MediaStreamTrack) => {
+            takePhoto: () => Promise<Blob>;
+          };
+        }
+      ).ImageCapture;
+
+      // Prefer native full-sensor HD photo capture when not mirrored
+      if (!mirrored && track && ImageCaptureCtor) {
+        try {
+          const imageCapture = new ImageCaptureCtor(track);
+          const blob = await imageCapture.takePhoto();
+          const file = new File([blob], `memora-hd-${Date.now()}.jpg`, {
+            type: blob.type || "image/jpeg",
+          });
+          setCapturedFile(file);
+          setCapturedPreviewUrl(URL.createObjectURL(blob));
+          return;
+        } catch {
+          // Fallback to high-res canvas capture below
+        }
+      }
+
+      const video = videoRef.current;
+      const canvas = document.createElement("canvas");
+      canvas.width = video.videoWidth || 1920;
+      canvas.height = video.videoHeight || 1080;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+
+      if (mirrored) {
+        ctx.translate(canvas.width, 0);
+        ctx.scale(-1, 1);
+      }
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+      canvas.toBlob(
+        (blob) => {
+          if (!blob) return;
+          const file = new File([blob], `memora-hd-${Date.now()}.jpg`, {
+            type: "image/jpeg",
+          });
+          setCapturedFile(file);
+          setCapturedPreviewUrl(URL.createObjectURL(blob));
+        },
+        "image/jpeg",
+        1.0
+      );
+    } finally {
+      setScreenFlashActive(false);
+    }
   }
 
   function startVideoRecording() {
@@ -140,7 +283,10 @@ export function InstantCaptureView() {
       ? "video/webm;codecs=vp9"
       : "video/webm";
 
-    const recorder = new MediaRecorder(streamRef.current, { mimeType });
+    const recorder = new MediaRecorder(streamRef.current, {
+      mimeType,
+      videoBitsPerSecond: 6_000_000,
+    });
     mediaRecorderRef.current = recorder;
 
     recorder.ondataavailable = (e) => {
@@ -170,6 +316,7 @@ export function InstantCaptureView() {
     setCapturedFile(null);
     setCapturedPreviewUrl(null);
     setCaption("");
+    setLocationName("");
     setUploadSuccess(false);
     setUploadError(null);
     setUploadProgress(0);
@@ -184,7 +331,10 @@ export function InstantCaptureView() {
     try {
       await uploadMediaFile(
         capturedFile,
-        { caption: caption.trim() || undefined },
+        {
+          caption: caption.trim() || undefined,
+          locationName: locationName.trim() || undefined,
+        },
         { onProgress: (pct) => setUploadProgress(pct) }
       );
       setUploadSuccess(true);
@@ -197,47 +347,65 @@ export function InstantCaptureView() {
     }
   }
 
+  const showUltrawideOption =
+    Boolean(ultrawideDeviceId) || (zoomRange !== null && zoomRange.min < 1);
+
   return (
     <div className="min-h-screen bg-[#0B0B0A] text-white flex flex-col justify-between px-4 py-5 sm:py-7">
-      {/* Top Bar (Locket-inspired) */}
-      <header className="w-full max-w-md mx-auto flex items-center justify-between">
-        <div className="w-20" />
+      {screenFlashActive && (
+        <div className="fixed inset-0 z-50 bg-white pointer-events-none" />
+      )}
 
-        <div className="flex flex-col items-center gap-1">
-          <div className="inline-flex rounded-full bg-white/10 p-0.5 text-[11px]">
-            <button
-              type="button"
-              onClick={() => setMode("PHOTO")}
-              disabled={recording || Boolean(capturedFile)}
-              className={`px-3 py-1 rounded-full transition-colors cursor-pointer ${
-                mode === "PHOTO"
-                  ? "bg-[var(--accent)] text-[var(--accent-foreground)] font-semibold"
-                  : "text-white/70"
-              }`}
-            >
-              Photo
-            </button>
-            <button
-              type="button"
-              onClick={() => setMode("VIDEO")}
-              disabled={recording || Boolean(capturedFile)}
-              className={`px-3 py-1 rounded-full transition-colors cursor-pointer ${
-                mode === "VIDEO"
-                  ? "bg-[var(--accent)] text-[var(--accent-foreground)] font-semibold"
-                  : "text-white/70"
-              }`}
-            >
-              Video
-            </button>
-          </div>
+      {/* Top Bar */}
+      <header className="w-full max-w-md mx-auto flex items-center justify-between">
+        <button
+          type="button"
+          onClick={toggleFlash}
+          disabled={Boolean(capturedFile)}
+          className={`w-10 h-10 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
+            flashOn
+              ? "bg-[var(--accent)] text-[var(--accent-foreground)]"
+              : "bg-white/10 hover:bg-white/15 text-white"
+          }`}
+          title={flashOn ? "Flash On" : "Flash Off"}
+          aria-label="Toggle Flash"
+        >
+          {flashOn ? <Zap className="w-4 h-4" /> : <ZapOff className="w-4 h-4" />}
+        </button>
+
+        <div className="inline-flex rounded-full bg-white/10 p-0.5 text-[11px]">
+          <button
+            type="button"
+            onClick={() => setMode("PHOTO")}
+            disabled={recording || Boolean(capturedFile)}
+            className={`px-3 py-1 rounded-full transition-colors cursor-pointer ${
+              mode === "PHOTO"
+                ? "bg-[var(--accent)] text-[var(--accent-foreground)] font-semibold"
+                : "text-white/70"
+            }`}
+          >
+            Photo
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode("VIDEO")}
+            disabled={recording || Boolean(capturedFile)}
+            className={`px-3 py-1 rounded-full transition-colors cursor-pointer ${
+              mode === "VIDEO"
+                ? "bg-[var(--accent)] text-[var(--accent-foreground)] font-semibold"
+                : "text-white/70"
+            }`}
+          >
+            Video
+          </button>
         </div>
 
         <div className="flex items-center gap-2">
           <Link
             href="/archive"
             className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/15 flex items-center justify-center transition-colors"
-            title="Archive Gallery"
-            aria-label="Archive Gallery"
+            title="Gallery"
+            aria-label="Gallery"
           >
             <LayoutGrid className="w-4 h-4" />
           </Link>
@@ -272,7 +440,7 @@ export function InstantCaptureView() {
         ) : !capturedFile ? (
           <>
             <div
-              className="w-full rounded-[38px] overflow-hidden bg-black border border-white/10 shadow-2xl"
+              className="relative w-full rounded-[38px] overflow-hidden bg-black border border-white/10 shadow-2xl"
               style={{
                 aspectRatio: cameraAspectRatio ? String(cameraAspectRatio) : "4 / 5",
                 maxHeight: "62vh",
@@ -294,6 +462,51 @@ export function InstantCaptureView() {
                   mirrored ? "-scale-x-100" : ""
                 }`}
               />
+
+              {/* Lens / Zoom Selector Pill (0.5x / 1x / 2x) */}
+              {(showUltrawideOption || (zoomRange && zoomRange.max >= 2)) && (
+                <div className="absolute bottom-3 left-1/2 -translate-x-1/2 inline-flex items-center gap-1 rounded-full bg-black/55 backdrop-blur-md px-2 py-1 text-[11px]">
+                  {showUltrawideOption && (
+                    <button
+                      type="button"
+                      onClick={() => handleSelectLens(0.5)}
+                      className={`px-2 py-0.5 rounded-full cursor-pointer ${
+                        activeZoom < 1 ||
+                        (ultrawideDeviceId && selectedDeviceId === ultrawideDeviceId)
+                          ? "bg-[var(--accent)] text-[var(--accent-foreground)] font-semibold"
+                          : "text-white/80"
+                      }`}
+                    >
+                      0.5x
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => handleSelectLens(1)}
+                    className={`px-2 py-0.5 rounded-full cursor-pointer ${
+                      activeZoom === 1 &&
+                      (!ultrawideDeviceId || selectedDeviceId !== ultrawideDeviceId)
+                        ? "bg-[var(--accent)] text-[var(--accent-foreground)] font-semibold"
+                        : "text-white/80"
+                    }`}
+                  >
+                    1x
+                  </button>
+                  {zoomRange && zoomRange.max >= 2 && (
+                    <button
+                      type="button"
+                      onClick={() => handleSelectLens(2)}
+                      className={`px-2 py-0.5 rounded-full cursor-pointer ${
+                        activeZoom >= 2
+                          ? "bg-[var(--accent)] text-[var(--accent-foreground)] font-semibold"
+                          : "text-white/80"
+                      }`}
+                    >
+                      2x
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Shutter Row */}
@@ -347,6 +560,7 @@ export function InstantCaptureView() {
                 onClick={() => {
                   const nextMode =
                     facingMode === "environment" ? "user" : "environment";
+                  setSelectedDeviceId(null);
                   setFacingMode(nextMode);
                   setMirrored(nextMode === "user");
                 }}
@@ -365,7 +579,7 @@ export function InstantCaptureView() {
               className="w-full rounded-[36px] overflow-hidden bg-black border border-white/15"
               style={{
                 aspectRatio: cameraAspectRatio ? String(cameraAspectRatio) : "4 / 5",
-                maxHeight: "56vh",
+                maxHeight: "54vh",
               }}
             >
               {capturedFile.type.startsWith("video/") ? (
@@ -396,7 +610,7 @@ export function InstantCaptureView() {
                 </Button>
               </div>
             ) : (
-              <div className="space-y-3">
+              <div className="space-y-2.5">
                 <input
                   type="text"
                   value={caption}
@@ -405,6 +619,18 @@ export function InstantCaptureView() {
                   disabled={uploading}
                   className="w-full h-11 px-4 rounded-2xl border border-white/15 bg-white/10 text-sm text-white placeholder:text-white/50 focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
                 />
+
+                <div className="relative">
+                  <MapPin className="w-4 h-4 text-[var(--accent)] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={locationName}
+                    onChange={(e) => setLocationName(e.target.value)}
+                    placeholder="Lokasi (opsional, misal: Jakarta)"
+                    disabled={uploading}
+                    className="w-full h-10 pl-10 pr-4 rounded-2xl border border-white/15 bg-white/10 text-xs text-white placeholder:text-white/50 focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
+                  />
+                </div>
 
                 {uploadError && (
                   <p className="text-xs text-red-400 text-center">{uploadError}</p>
@@ -419,7 +645,7 @@ export function InstantCaptureView() {
                   </div>
                 )}
 
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-3 pt-1">
                   <Button
                     variant="outline"
                     className="flex-1 border-white/20 bg-white/10 text-white hover:bg-white/20"

@@ -26,6 +26,9 @@ export async function POST(request: Request) {
       captureTimestamp?: string | null;
       thumbnailKey?: string | null;
       deviceInfo?: string | null;
+      locationName?: string | null;
+      locationLat?: number | null;
+      locationLng?: number | null;
       albumId?: string | null;
     };
 
@@ -162,9 +165,9 @@ export async function POST(request: Request) {
             ? (exifData as Prisma.InputJsonValue)
             : undefined,
           cameraModel,
-          locationLat,
-          locationLng,
-          deviceInfo: body.deviceInfo ?? null,
+          locationLat: locationLat ?? body.locationLat ?? null,
+          locationLng: locationLng ?? body.locationLng ?? null,
+          deviceInfo: body.locationName?.trim() || body.deviceInfo || null,
           caption: body.caption?.trim() || null,
         },
       });
