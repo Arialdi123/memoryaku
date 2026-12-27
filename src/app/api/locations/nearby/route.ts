@@ -54,12 +54,54 @@ export async function GET(request: Request) {
       const viewbox = hasCoords
         ? `&viewbox=${lng - 0.15},${lat + 0.15},${lng + 0.15},${lat - 0.15}`
         : "";
-      const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&q=${encodeURIComponent(
+      const nomUrl = `https://nominatim.openstreetmap.org/search?format=jsonv2&q=${encodeURIComponent(
         query
       )}&limit=15&addressdetails=1${viewbox}`;
-      const res = await fetch(url, { headers: OSM_HEADERS });
-      if (res.ok) {
-        const list = (await res.json()) as Array<{
+      const photonUrl = `https://photon.komoot.io/api/?q=${encodeURIComponent(
+        query
+      )}&limit=15${hasCoords ? `&lat=${lat}&lon=${lng}` : ""}`;
+
+      const [nomRes, photonRes] = await Promise.all([
+        fetch(nomUrl, { headers: OSM_HEADERS }).catch(() => null),
+        fetch(photonUrl, { headers: OSM_HEADERS }).catch(() => null),
+      ]);
+
+      if (photonRes?.ok) {
+        const pData = (await photonRes.json()) as {
+          features?: Array<{
+            geometry?: { coordinates?: [number, number] };
+            properties?: {
+              osm_id?: number;
+              name?: string;
+              street?: string;
+              district?: string;
+              city?: string;
+              country?: string;
+            };
+          }>;
+        };
+        for (const f of pData.features || []) {
+          const coords = f.geometry?.coordinates;
+          const name = f.properties?.name;
+          if (!name || !coords || coords.length < 2) continue;
+          const [rLng, rLat] = coords;
+          const addr =
+            [f.properties?.street, f.properties?.district, f.properties?.city]
+              .filter(Boolean)
+              .join(", ") || null;
+          pushUnique({
+            id: `pho-${f.properties?.osm_id ?? name}`,
+            name,
+            address: addr,
+            lat: rLat,
+            lng: rLng,
+            distanceKm: hasCoords ? haversineKm(lat, lng, rLat, rLng) : null,
+          });
+        }
+      }
+
+      if (nomRes?.ok) {
+        const list = (await nomRes.json()) as Array<{
           place_id: number;
           name?: string;
           display_name?: string;
@@ -94,6 +136,10 @@ export async function GET(request: Request) {
           });
         }
       }
+
+      if (hasCoords) {
+        results.sort((a, b) => (a.distanceKm ?? 9999) - (b.distanceKm ?? 9999));
+      }
     } else if (hasCoords) {
       // 1. Reverse geocode current city/street first
       const revUrl = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&addressdetails=1`;
@@ -101,8 +147,8 @@ export async function GET(request: Request) {
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null);
 
-      // 2. Overpass API for nearby named POIs within 1000m
-      const overpassQuery = `[out:json][timeout:6];(node["name"](around:1000,${lat},${lng});way["name"]["amenity"](around:1000,${lat},${lng});way["name"]["shop"](around:1000,${lat},${lng}););out center 25;`;
+      // 2. Overpass API for nearby named POIs within 800m (up to 100 items, then sorted by closest distance)
+      const overpassQuery = `[out:json][timeout:8];nwr["name"](around:800,${lat},${lng});out center 100;`;
       const overPromise = fetch("https://overpass-api.de/api/interpreter", {
         method: "POST",
         headers: {
@@ -197,7 +243,7 @@ export async function GET(request: Request) {
       }
     }
 
-    return NextResponse.json({ locations: results.slice(0, 20) });
+    return NextResponse.json({ locations: results.slice(0, 30) });
   } catch {
     return NextResponse.json({ locations: results });
   }
